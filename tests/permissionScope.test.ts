@@ -2,8 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   isUserAdmin,
   getAssignedUnitIds,
-  isCommonTask,
-  isDirectlyAssignedToUser,
   filterVisibleItemsForUser,
   canEditProgramItem,
 } from '../src/utils/permissionScope';

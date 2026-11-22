@@ -195,7 +195,7 @@ registerMockCommands({
           // Thử đăng nhập bằng mật khẩu khởi tạo tạm thời 'Ubkt@2026!' do Admin cấp sẵn
           try {
             const fallbackCred = await signInWithEmailAndPassword(auth, authEmail, 'Ubkt@2026!');
-            await updatePassword(fallbackCred.user, req.mat_khau).catch(() => {});
+            await updatePassword(fallbackCred.user, req.mat_khau).catch(() => { });
             firebaseUser = fallbackCred.user;
           } catch {
             // Không phải mật khẩu mẫu, tiếp tục kiểm tra theo legacyUser
@@ -245,7 +245,7 @@ registerMockCommands({
                 // Đã tồn tại trên Firebase Auth, thử lại một lần nữa với mật khẩu tạm 'Ubkt@2026!'
                 try {
                   const fallbackCred = await signInWithEmailAndPassword(auth, authEmail, 'Ubkt@2026!');
-                  await updatePassword(fallbackCred.user, req.mat_khau).catch(() => {});
+                  await updatePassword(fallbackCred.user, req.mat_khau).catch(() => { });
                   firebaseUser = fallbackCred.user;
                 } catch {
                   throw new Error('Tên đăng nhập hoặc mật khẩu không chính xác');
@@ -320,10 +320,10 @@ registerMockCommands({
                 id: uid,
                 user_id: uid,
                 updated_at: now,
-              }).catch(() => {});
-              await deleteDoc(doc(firestoreDb, 'phan_cong_dia_ban', oldId)).catch(() => {});
+              }).catch(() => { });
+              await deleteDoc(doc(firestoreDb, 'phan_cong_dia_ban', oldId)).catch(() => { });
             }
-            await deleteDoc(doc(firestoreDb, 'users', oldId)).catch(() => {});
+            await deleteDoc(doc(firestoreDb, 'users', oldId)).catch(() => { });
           }
         } catch (migErr) {
           console.warn('[Auth] Lưu hồ sơ di trú users/{uid}:', migErr);
@@ -331,7 +331,7 @@ registerMockCommands({
       }
 
       if (userProfile.trang_thai === 0) {
-        await signOut(auth).catch(() => {});
+        await signOut(auth).catch(() => { });
         throw new Error('Tài khoản đang bị tạm khóa. Vui lòng liên hệ Quản trị viên');
       }
 
@@ -370,7 +370,7 @@ registerMockCommands({
       sessionStore.saveSession(cleanProfile, idToken, Boolean(req.ghi_nho), sessionId);
 
       if (typeof (auth as any).authStateReady === 'function') {
-        await (auth as any).authStateReady().catch(() => {});
+        await (auth as any).authStateReady().catch(() => { });
       }
 
       return {
@@ -445,7 +445,7 @@ registerMockCommands({
       sessionStore.setCurrentUser(user);
       await centralDataService
         .saveDoc('users', user.id, sanitizeUserForCloud(user))
-        .catch(() => {});
+        .catch(() => { });
     }
     return undefined;
   },
@@ -525,7 +525,7 @@ registerMockCommands({
     } catch (saveErr) {
       console.warn('[Auth] Không thể lưu trực tiếp users/{newUid} lên Firestore:', saveErr);
     }
-    await centralDataService.saveDoc('users', newUser.id, sanitizeUserForCloud(newUser)).catch(() => {});
+    await centralDataService.saveDoc('users', newUser.id, sanitizeUserForCloud(newUser)).catch(() => { });
     const cleanUser = stripSecretsFromUser(newUser);
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('ubkt_users_updated', { detail: cleanUser }));
@@ -596,7 +596,7 @@ registerMockCommands({
             if (matchingDoc && matchingDoc.id.length >= 20) {
               resolvedUid = matchingDoc.id;
             }
-          } catch {}
+          } catch { }
         }
       }
     }
@@ -641,9 +641,9 @@ registerMockCommands({
             user_id: resolvedUid,
             updated_at: now,
           }, { merge: true });
-          await deleteDoc(doc(firestoreDb, 'phan_cong_dia_ban', oldId)).catch(() => {});
+          await deleteDoc(doc(firestoreDb, 'phan_cong_dia_ban', oldId)).catch(() => { });
         }
-        await deleteDoc(doc(firestoreDb, 'users', oldId)).catch(() => {});
+        await deleteDoc(doc(firestoreDb, 'users', oldId)).catch(() => { });
       }
     } catch (saveErr) {
       console.warn('[Auth] Lỗi lưu Firestore khi đặt lại mật khẩu:', saveErr);
@@ -712,7 +712,7 @@ registerMockCommands({
           if (matchingDoc && matchingDoc.id.length >= 20) {
             resolvedUid = matchingDoc.id;
           }
-        } catch {}
+        } catch { }
       }
     }
 
@@ -755,9 +755,9 @@ registerMockCommands({
             user_id: resolvedUid,
             updated_at: now,
           }, { merge: true });
-          await deleteDoc(doc(firestoreDb, 'phan_cong_dia_ban', oldId)).catch(() => {});
+          await deleteDoc(doc(firestoreDb, 'phan_cong_dia_ban', oldId)).catch(() => { });
         }
-        await deleteDoc(doc(firestoreDb, 'users', oldId)).catch(() => {});
+        await deleteDoc(doc(firestoreDb, 'users', oldId)).catch(() => { });
       }
     } catch (saveErr) {
       console.warn('[Auth] Lỗi lưu Firestore khi đồng bộ UID:', saveErr);
@@ -888,9 +888,9 @@ registerMockCommands({
             user_id: user.id,
             updated_at: now,
           }, { merge: true });
-          await deleteDoc(doc(firestoreDb, 'phan_cong_dia_ban', oldId)).catch(() => {});
+          await deleteDoc(doc(firestoreDb, 'phan_cong_dia_ban', oldId)).catch(() => { });
         }
-        await deleteDoc(doc(firestoreDb, 'users', oldId)).catch(() => {});
+        await deleteDoc(doc(firestoreDb, 'users', oldId)).catch(() => { });
       } catch (migErr) {
         console.warn('[Auth] Lỗi di trú document cũ sang UID mới trên Firestore:', migErr);
       }
@@ -907,7 +907,7 @@ registerMockCommands({
       db.users.push(user);
     }
     saveMockDb(db);
-    indexedDbStorage.setItem('ubkt_mock_db', db).catch(() => {});
+    indexedDbStorage.setItem('ubkt_mock_db', db).catch(() => { });
 
     // Đồng bộ sessionStore nếu user đang đăng nhập chính là user vừa được cập nhật
     const currentSessionUser = sessionStore.getCurrentUser();
@@ -926,7 +926,7 @@ registerMockCommands({
       });
     }
 
-    await centralDataService.saveDoc('users', user.id, updatedUserData).catch(() => {});
+    await centralDataService.saveDoc('users', user.id, updatedUserData).catch(() => { });
 
     // Nếu tài khoản bị khóa (trang_thai === 0), đồng bộ hồ sơ địa bàn đưa các đơn vị về "Chưa phân công"
     if (req.trang_thai === 0) {
@@ -1031,11 +1031,10 @@ registerMockCommands({
       id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       nguoi_dung_id: actor_id || null,
       ten_nguoi_dung: actor_name || 'Quản trị viên',
-      hanh_dong: `Xóa tài khoản cán bộ "${deletedUser?.ho_ten || user_id}" (@${deletedUser?.ten_dang_nhap || ''}). ${
-        affectedUnitIds.length > 0
-          ? `Đã xóa phân công và chuyển ${affectedUnitIds.length} đơn vị về Chưa phân công: ${affectedUnitNames}`
-          : 'Cán bộ không có đơn vị phân công'
-      }`,
+      hanh_dong: `Xóa tài khoản cán bộ "${deletedUser?.ho_ten || user_id}" (@${deletedUser?.ten_dang_nhap || ''}). ${affectedUnitIds.length > 0
+        ? `Đã xóa phân công và chuyển ${affectedUnitIds.length} đơn vị về Chưa phân công: ${affectedUnitNames}`
+        : 'Cán bộ không có đơn vị phân công'
+        }`,
       bang_anh_huong: 'users',
       ban_ghi_id: user_id,
       du_lieu_cu: deletedUser ? JSON.stringify(deletedUser) : null,
@@ -1045,7 +1044,7 @@ registerMockCommands({
     db.auditLogs = db.auditLogs || [];
     db.auditLogs.unshift(logItem);
     saveMockDb(db);
-    centralDataService.saveDoc('audit_logs', logItem.id, logItem).catch(() => {});
+    centralDataService.saveDoc('audit_logs', logItem.id, logItem).catch(() => { });
 
     // 4. Bắn các sự kiện đồng bộ
     if (typeof window !== 'undefined') {
@@ -1062,7 +1061,7 @@ export const authApi = {
     mockInvoke<{ user: User; token: string; sessionId?: string }>('login', { req }),
 
   logout: async () => {
-    await signOut(auth).catch(() => {});
+    await signOut(auth).catch(() => { });
   },
 
   changePassword: (req: { user_id: string; mat_khau_cu: string; mat_khau_moi: string }) =>
