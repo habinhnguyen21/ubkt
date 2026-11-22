@@ -137,20 +137,8 @@ export function App() {
 
     if (isRequestingPhanCong) {
       if (!user) return;
-
-      if (user.vai_tro === 'ADMIN') {
-        setActiveTab('phan_cong');
-      } else {
-        // BIÊN TẬP VIÊN: TỪ CHỐI TRUY CẬP TRỰC TIẾP
-        setActiveTab('don_vi');
-        if (window.history && window.history.replaceState) {
-          window.history.replaceState(null, '', window.location.pathname + '#don-vi');
-        } else {
-          window.location.hash = '#don-vi';
-        }
-        setAccessDeniedMessage('Từ chối truy cập: Tài khoản Biên tập viên không có quyền truy cập trực tiếp phân hệ Phân công quản lý.');
-        setTimeout(() => setAccessDeniedMessage(null), 5000);
-      }
+      // Admin: toàn quyền; Biên tập viên: được xem đầy đủ ở chế độ chỉ xem (PhanCongManager tự khóa thao tác)
+      setActiveTab('phan_cong');
       return;
     }
 
@@ -202,13 +190,7 @@ export function App() {
 
     const targetTab = HASH_TO_TAB[hash];
     if (targetTab) {
-      if (targetTab === 'phan_cong') {
-        if (user?.vai_tro === 'ADMIN') {
-          setActiveTab('phan_cong');
-        } else {
-          setActiveTab('don_vi');
-        }
-      } else if ((targetTab === 'bao_cao' || targetTab === 'kho_pdf') && user?.vai_tro !== 'ADMIN') {
+      if ((targetTab === 'bao_cao' || targetTab === 'kho_pdf') && user?.vai_tro !== 'ADMIN') {
         setActiveTab('tong_quan');
       } else {
         setActiveTab(targetTab);

@@ -214,7 +214,7 @@ export const DonViManager: React.FC<DonViManagerProps> = ({ user, onDataChanged,
       setAllDonVi((prev) => reconcileById(prev, safeFlat, (u) => u.id));
       setUsersList((prev) => reconcileById(prev, safeUsers, (u) => u.id));
 
-      if (isAdmin && Array.isArray(savedAssignments) && savedAssignments.length > 0) {
+      if (Array.isArray(savedAssignments) && savedAssignments.length > 0) {
         const sanitized = sanitizeStrictAssignments(savedAssignments);
         setAssignments((prev) => {
           const reconciled = reconcileById(prev, sanitized, (a) => a.user_id);
@@ -292,10 +292,10 @@ export const DonViManager: React.FC<DonViManagerProps> = ({ user, onDataChanged,
   };
 
   useEffect(() => {
-    if (isAdmin && activeTab === 'phan_cong') {
+    if (activeTab === 'phan_cong') {
       reloadUsers();
     }
-  }, [isAdmin, activeTab]);
+  }, [activeTab]);
 
   // Lắng nghe sự kiện tài khoản được tạo/cập nhật
   useEffect(() => {
@@ -311,7 +311,6 @@ export const DonViManager: React.FC<DonViManagerProps> = ({ user, onDataChanged,
   // Lắng nghe sự kiện phân công & hồ sơ địa bàn
   useEffect(() => {
     const handleAssignmentsUpdated = (e?: Event) => {
-      if (!isAdmin) return;
       const customEvent = e as CustomEvent<PhanCongDiaBan[]>;
       if (customEvent?.detail && Array.isArray(customEvent.detail)) {
         const sanitized = sanitizeStrictAssignments(customEvent.detail);

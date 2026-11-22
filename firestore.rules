@@ -269,6 +269,13 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Bảng phân công (tên collection rút gọn): mọi tài khoản đã đăng nhập được xem toàn bộ, chỉ ADMIN được ghi
+    match /phan_cong/{docId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() && hasValidSession();
+      allow delete: if isAdmin();
+    }
+
     match /system_config/{configId} {
       allow read: if isSignedIn();
       allow create, update: if isAdmin() && hasValidSession();

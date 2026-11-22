@@ -116,6 +116,7 @@ export function AppLayout({
       : [
           { key: 'tong_quan', icon: '⊞', label: 'Tổng quan' },
           { key: 'don_vi', icon: '🏛', label: 'Cơ cấu Tổ chức' },
+          { key: 'phan_cong', icon: '👥', label: 'Phân công quản lý' },
           { key: 'chuong_trinh', icon: '📋', label: 'Chương trình KT-GS' },
           { key: 'ho_so_dia_ban', icon: '📍', label: 'Hồ sơ địa bàn' },
           { key: 'don_thu', icon: '📬', label: 'Quản lý Đơn thư' },

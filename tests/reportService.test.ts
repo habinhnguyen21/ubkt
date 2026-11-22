@@ -258,8 +258,8 @@ describe('reportService - Kiểm tra tính đúng đắn của logic báo cáo t
     expect(chotFiltered.map((c) => c.id)).toEqual(['ct-1', 'ct-2']);
   });
 
-  // 4. Phân quyền BIEN_TAP
-  it('4. Phân quyền: ADMIN/XEM thấy tất cả, BIEN_TAP chỉ thấy dữ liệu đơn vị được phân công', () => {
+  // 4. Phân quyền BIEN_TAP xem toàn cảnh báo cáo thống kê
+  it('4. Phân quyền: ADMIN, XEM và BIEN_TAP đều xem toàn cảnh báo cáo thống kê', () => {
     // ADMIN thấy đủ 4 chương trình và 2 đơn thư
     const adminReport = generateComprehensiveReport({
       chuongTrinhList: mockChuongTrinh,
@@ -273,7 +273,7 @@ describe('reportService - Kiểm tra tính đúng đắn của logic báo cáo t
     expect(adminReport.kpi.tongChuongTrinh).toBe(4);
     expect(adminReport.kpi.tongDonThu).toBe(2);
 
-    // BIEN_TAP (chỉ được phân công dv-1)
+    // BIEN_TAP (theo quy tắc xem toàn cảnh báo cáo thống kê giống Admin)
     const bienTapUser = mockUsers[1];
     const bienTapReport = generateComprehensiveReport({
       chuongTrinhList: mockChuongTrinh,
@@ -285,13 +285,13 @@ describe('reportService - Kiểm tra tính đúng đắn của logic báo cáo t
       filters: { nam: 2026 },
     });
 
-    // Chỉ thấy các chương trình thuộc dv-1: ct-1 và ct-4
-    expect(bienTapReport.kpi.tongChuongTrinh).toBe(2);
-    expect(bienTapReport.filteredChuongTrinh.map((c) => c.id)).toEqual(['ct-1', 'ct-4-other-date']);
+    // Thống kê toàn cảnh đầy đủ giống Admin
+    expect(bienTapReport.kpi.tongChuongTrinh).toBe(4);
+    expect(bienTapReport.filteredChuongTrinh.length).toBe(4);
 
-    // Chỉ thấy đơn thư giao cho chính mình: dt-1
-    expect(bienTapReport.kpi.tongDonThu).toBe(1);
-    expect(bienTapReport.filteredDonThu[0].id).toBe('dt-1');
+    // Thống kê đơn thư toàn cảnh
+    expect(bienTapReport.kpi.tongDonThu).toBe(2);
+    expect(bienTapReport.filteredDonThu.length).toBe(2);
 
     // BIEN_TAP cũng được thấy nhiệm vụ chung của BTV, BCH, UBKT Đảng ủy phường
     const mockWithCommon = [

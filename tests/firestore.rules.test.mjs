@@ -497,5 +497,66 @@ describe('Firestore Security Rules (firestore.rules)', () => {
       )
     );
   });
+
+  // ── TRƯỜNG HỢP 11: BIÊN TẬP VIÊN XEM ĐẦY ĐỦ TOÀN CẢNH, CHỈ GHI PHẦN ĐƯỢC PHÂN CÔNG ──
+  it('11. BIEN_TAP đọc được toàn bộ chuong_trinh, lich_thang, phan_cong, phan_cong_dia_ban, don_vi; chỉ ghi đơn vị được phân công', async () => {
+    // Dữ liệu nền thuộc đơn vị KHÔNG được phân công
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, 'chuong_trinh', 'ct-don-vi-khac'), {
+        id: 'ct-don-vi-khac',
+        chu_the: 'Chi bộ Không Được Phân Công',
+        noi_dung: 'Chương trình của đơn vị khác',
+        nam: 2026,
+        trang_thai: 'DANG_THUC_HIEN',
+        don_vi_id: UNASSIGNED_UNIT_ID,
+        version: 1,
+      });
+      await setDoc(doc(db, 'lich_thang', 'lt-don-vi-khac'), {
+        id: 'lt-don-vi-khac',
+        don_vi_id: UNASSIGNED_UNIT_ID,
+        noi_dung: 'Lịch của đơn vị khác',
+      });
+      await setDoc(doc(db, 'phan_cong', 'pc-admin'), { id: 'pc-admin', user_id: ADMIN_UID, don_vi_ids: [UNASSIGNED_UNIT_ID] });
+      await setDoc(doc(db, 'phan_cong_dia_ban', ADMIN_UID), {
+        id: ADMIN_UID,
+        user_id: ADMIN_UID,
+        don_vi_ids: [UNASSIGNED_UNIT_ID],
+      });
+    });
+
+    const bienTapDb = testEnv.authenticatedContext(BIEN_TAP_UID).firestore();
+
+    // 11.1. Đọc đầy đủ toàn cảnh giống Admin
+    await assertSucceeds(getDocs(collection(bienTapDb, 'chuong_trinh')));
+    await assertSucceeds(getDoc(doc(bienTapDb, 'chuong_trinh', 'ct-don-vi-khac')));
+    await assertSucceeds(getDocs(collection(bienTapDb, 'lich_thang')));
+    await assertSucceeds(getDocs(collection(bienTapDb, 'phan_cong')));
+    await assertSucceeds(getDocs(collection(bienTapDb, 'phan_cong_dia_ban')));
+    await assertSucceeds(getDocs(collection(bienTapDb, 'don_vi')));
+
+    // 11.2. Không được sửa bản ghi của đơn vị khác
+    await assertFails(
+      setDoc(doc(bienTapDb, 'lich_thang', 'lt-don-vi-khac'), {
+        id: 'lt-don-vi-khac',
+        don_vi_id: UNASSIGNED_UNIT_ID,
+        noi_dung: 'Sửa trái phép',
+      })
+    );
+
+    // 11.3. Được ghi lịch thuộc đơn vị được phân công
+    await assertSucceeds(
+      setDoc(doc(bienTapDb, 'lich_thang', 'lt-cua-toi'), {
+        id: 'lt-cua-toi',
+        don_vi_id: ASSIGNED_UNIT_ID,
+        noi_dung: 'Lịch đơn vị được phân công',
+      })
+    );
+
+    // 11.4. Không được ghi bảng phân công, cơ cấu tổ chức; không được đọc kho_pdf
+    await assertFails(setDoc(doc(bienTapDb, 'phan_cong', 'pc-hack'), { id: 'pc-hack', user_id: BIEN_TAP_UID, don_vi_ids: [UNASSIGNED_UNIT_ID] }));
+    await assertFails(setDoc(doc(bienTapDb, 'don_vi', UNASSIGNED_UNIT_ID), { id: UNASSIGNED_UNIT_ID, ten: 'Sửa trái phép', loai: 'CHI_BO' }));
+    await assertFails(getDocs(collection(bienTapDb, 'kho_pdf')));
+  });
 });
 

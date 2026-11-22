@@ -1,5 +1,4 @@
 import type { ChuongTrinhKtGs, DonThu, DonVi, User } from '../types';
-import { filterVisibleItemsForUser, getAssignedUnitIds, isCommonTask } from '../utils/permissionScope';
 
 export interface DashboardFilterState {
   year: number | 'ALL';
@@ -119,24 +118,12 @@ export function computeDashboardStats(
     configuredRootName ||
     (rootUnit ? rootUnit.ten : 'Đảng ủy cơ sở');
 
-  // 2. Phạm vi đơn vị & dữ liệu được phép truy cập theo phân quyền tài khoản:
-  // - Admin: 100% dữ liệu
-  // - Biên tập viên: Nhiệm vụ chung (BTV, BCH, UBKT Đảng ủy phường) + Nhiệm vụ cá nhân / địa bàn phụ trách
-  const scopedChuongTrinh = filterVisibleItemsForUser(chuongTrinhList, currentUser);
-  const scopedDonThu = filterVisibleItemsForUser(donThuList, currentUser);
-
-  let accessibleUnits = activeUnits;
-  if (currentUser && currentUser.vai_tro !== 'ADMIN') {
-    const assignedIds = getAssignedUnitIds(currentUser);
-    accessibleUnits = activeUnits.filter((u) => {
-      // 1. Thuộc nhiệm vụ chung BTV, BCH, UBKT, Đảng ủy phường
-      if (isCommonTask(u)) return true;
-      // 2. Giao trực tiếp hoặc phụ trách
-      if (assignedIds.has(u.id)) return true;
-      if (u.don_vi_cha_id && assignedIds.has(u.don_vi_cha_id)) return true;
-      return false;
-    });
-  }
+  // 2. Phạm vi dữ liệu: "Xem đầy đủ toàn cảnh giống Admin".
+  // Admin và Biên tập viên đều được tính toán trên TOÀN BỘ dữ liệu của cơ quan
+  // (quyền chỉnh sửa được kiểm soát riêng tại từng màn hình nghiệp vụ).
+  const scopedChuongTrinh = chuongTrinhList || [];
+  const scopedDonThu = donThuList || [];
+  const accessibleUnits = activeUnits;
 
   const accessibleUnitIds = new Set(accessibleUnits.map((u) => u.id));
 

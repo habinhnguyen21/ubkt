@@ -7,8 +7,7 @@ import type {
   LoaiHinhKtGs,
 } from '../types';
 import { isTaskOverdue, computeDashboardStats } from './dashboardStats';
-import { getUserUnitIds, parseDateLoose } from '../utils/reminders';
-import { filterVisibleItemsForUser } from '../utils/permissionScope';
+import { parseDateLoose } from '../utils/reminders';
 
 export { isTaskOverdue, computeDashboardStats };
 
@@ -167,30 +166,23 @@ export function isComplaintOverdue(complaint: DonThu, refDate: Date = new Date()
 }
 
 /**
- * Lọc dữ liệu theo phân quyền (ADMIN/XEM thấy tất cả, BIEN_TAP chỉ thấy đơn vị được phân công)
+ * Phạm vi dữ liệu thống kê theo nguyên tắc "Xem đầy đủ toàn cảnh giống Admin":
+ * ADMIN, BIEN_TAP và XEM đều thống kê trên toàn bộ dữ liệu của cơ quan.
+ * (Quyền chỉnh sửa được kiểm soát riêng bằng canEditProgramItem tại các màn hình nghiệp vụ.)
  */
 export function filterDataByPermission(
   chuongTrinhList: ChuongTrinhKtGs[],
   donThuList: DonThu[],
-  phanCongList: PhanCongDiaBan[],
-  currentUser: User | null
+  _phanCongList: PhanCongDiaBan[],
+  _currentUser: User | null
 ): {
   allowedChuongTrinh: ChuongTrinhKtGs[];
   allowedDonThu: DonThu[];
 } {
-  if (!currentUser || currentUser.vai_tro === 'ADMIN') {
-    return {
-      allowedChuongTrinh: chuongTrinhList || [],
-      allowedDonThu: donThuList || [],
-    };
-  }
-
-  // BIEN_TAP: Nhiệm vụ chung (BTV, BCH, UBKT Đảng ủy phường) + Nhiệm vụ cá nhân / địa bàn được phân công
-  const assignedUnitIds = getUserUnitIds(currentUser, phanCongList || []);
-  const allowedChuongTrinh = filterVisibleItemsForUser(chuongTrinhList, currentUser, assignedUnitIds, phanCongList);
-  const allowedDonThu = filterVisibleItemsForUser(donThuList, currentUser, assignedUnitIds, phanCongList);
-
-  return { allowedChuongTrinh, allowedDonThu };
+  return {
+    allowedChuongTrinh: chuongTrinhList || [],
+    allowedDonThu: donThuList || [],
+  };
 }
 
 /**
