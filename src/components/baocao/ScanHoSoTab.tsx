@@ -23,24 +23,38 @@ import {
   type ScanProgramItem,
 } from '../../utils/scanView';
 import { formatDateVn } from '../../services/chuongTrinhExcelService';
+import { isUserAdmin } from '../../utils/permissionScope';
+import { sessionStore } from '../../utils/sessionStore';
 
 interface ScanHoSoTabProps {
   user: User;
 }
 
 export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
-  const isAdmin = user?.vai_tro === 'ADMIN';
+  const isAdmin = isUserAdmin(user);
 
   // 1. Dữ liệu chương trình KT-GS & danh mục đơn vị
   const [chuongTrinhList, setChuongTrinhList] = useState<ChuongTrinhKtGs[]>([]);
   const [donViList, setDonViList] = useState<DonVi[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const hasInitialLoadedRef = useRef(false);
 
-  // 2. Dữ liệu scan theo năm
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+  // 2. Dữ liệu scan theo năm (được lưu vào localStorage để giữ nguyên ngữ cảnh khi chuyển tab)
+  const [selectedYear, setSelectedYear] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('ubkt_scan_selected_year');
+      if (saved && !isNaN(Number(saved)) && Number(saved) >= 2000 && Number(saved) <= 2100) {
+        return Number(saved);
+      }
+    } catch { }
+    return new Date().getFullYear();
+  });
+
   const [scannedMap, setScannedMap] = useState<ScannedMap>(() => {
     try {
-      const local = localStorage.getItem(`ubkt_scan_${new Date().getFullYear()}`);
+      const savedY = localStorage.getItem('ubkt_scan_selected_year');
+      const y = savedY && !isNaN(Number(savedY)) ? Number(savedY) : new Date().getFullYear();
+      const local = localStorage.getItem(`ubkt_scan_${y}`);
       return local ? JSON.parse(local) : {};
     } catch {
       return {};
@@ -61,59 +75,88 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
   } | null>(null);
   const toastTimeoutRef = useRef<any>(null);
 
-  // Nạp danh sách chương trình và danh mục đơn vị khi mở thẻ
-  useEffect(() => {
-    let isCancelled = false;
-    Promise.all([
-      api.getAllChuongTrinh().catch(() => []),
-      api.getAllDonVi().catch(() => []),
-    ])
-      .then(([ctData, dvData]) => {
-        if (isCancelled) return;
-        const validList = Array.isArray(ctData) ? ctData : [];
-        const units = Array.isArray(dvData) ? dvData : [];
-        setChuongTrinhList(validList);
-        setDonViList(units);
+  // Nạp danh sách chương trình & danh mục đơn vị (hỗ trợ tự động đồng bộ khi có thay đổi)
+  const loadData = useCallback(async (silent = false) => {
+    const showSpinner = !silent && !hasInitialLoadedRef.current;
+    if (showSpinner) {
+      setLoading(true);
+    }
+    try {
+      const [ctData, dvData] = await Promise.all([
+        api.getAllChuongTrinh().catch(() => []),
+        api.getAllDonVi().catch(() => []),
+      ]);
+      const validList = Array.isArray(ctData) ? ctData : [];
+      const units = Array.isArray(dvData) ? dvData : [];
+      setChuongTrinhList(validList);
+      setDonViList(units);
 
-        // Mặc định chọn năm mới nhất có dữ liệu HANG_NAM
-        const hnPrograms = validList.filter(
-          (p) =>
-            (p.loai_chuong_trinh || 'HANG_NAM') === 'HANG_NAM' &&
-            !(p as any).is_deleted &&
-            !(p as any).deleted_at
-        );
-        if (hnPrograms.length > 0) {
-          const years = Array.from(new Set(hnPrograms.map((p) => Number(p.nam)))).sort(
-            (a, b) => b - a
-          );
-          if (years[0]) {
-            setSelectedYear(years[0]);
+      if (!hasInitialLoadedRef.current) {
+        const savedYearStr = localStorage.getItem('ubkt_scan_selected_year');
+        if (savedYearStr && !isNaN(Number(savedYearStr)) && Number(savedYearStr) >= 2000 && Number(savedYearStr) <= 2100) {
+          setSelectedYear(Number(savedYearStr));
+        } else {
+          // Tính số lượng cuộc theo từng năm để ưu tiên chọn năm có nhiều dữ liệu
+          const yearCounts: Record<number, number> = {};
+          validList.forEach((p) => {
+            if (!p || (p as any).is_deleted || (p as any).deleted || (p as any).deleted_at) return;
+            const y = Number(p.nam) || (p.ngay_bat_dau ? parseInt(String(p.ngay_bat_dau).slice(0, 4), 10) : null);
+            if (y && !isNaN(y) && y >= 2000 && y <= 2100) {
+              yearCounts[y] = (yearCounts[y] || 0) + 1;
+            }
+          });
+          const thisYear = new Date().getFullYear();
+          if (yearCounts[thisYear] && yearCounts[thisYear] > 0) {
+            setSelectedYear(thisYear);
+          } else {
+            const sortedYears = Object.keys(yearCounts)
+              .map(Number)
+              .sort((a, b) => (yearCounts[b] || 0) - (yearCounts[a] || 0));
+            if (sortedYears[0]) {
+              setSelectedYear(sortedYears[0]);
+            }
           }
         }
-      })
-      .catch((err) => {
-        console.error('Lỗi tải dữ liệu chương trình/đơn vị:', err);
-      })
-      .finally(() => {
-        if (!isCancelled) setLoading(false);
-      });
-
-    return () => {
-      isCancelled = true;
-    };
+        hasInitialLoadedRef.current = true;
+      }
+    } catch (err) {
+      console.error('Lỗi tải dữ liệu chương trình/đơn vị:', err);
+    } finally {
+      if (showSpinner) {
+        setLoading(false);
+      }
+    }
   }, []);
 
-  // Danh sách năm có dữ liệu để chọn
+  useEffect(() => {
+    loadData(false);
+    const handleSync = () => loadData(true);
+    window.addEventListener('ubkt_chuong_trinh_updated', handleSync);
+    window.addEventListener('ubkt_data_synced', handleSync);
+    window.addEventListener('ubkt_units_updated', handleSync);
+
+    return () => {
+      window.removeEventListener('ubkt_chuong_trinh_updated', handleSync);
+      window.removeEventListener('ubkt_data_synced', handleSync);
+      window.removeEventListener('ubkt_units_updated', handleSync);
+    };
+  }, [loadData]);
+
+  // Danh sách năm có dữ liệu để chọn (an toàn tuyệt đối, không trùng lặp, không NaN)
   const availableYears = useMemo(() => {
-    const hnPrograms = chuongTrinhList.filter(
-      (p) =>
-        (p.loai_chuong_trinh || 'HANG_NAM') === 'HANG_NAM' &&
-        !(p as any).is_deleted &&
-        !(p as any).deleted_at
-    );
-    const yearsSet = new Set(hnPrograms.map((p) => Number(p.nam)));
-    if (!yearsSet.has(selectedYear)) {
+    const yearsSet = new Set<number>();
+    (chuongTrinhList || []).forEach((p) => {
+      if (!p || (p as any).is_deleted || (p as any).deleted || (p as any).deleted_at) return;
+      const y = Number(p.nam) || (p.ngay_bat_dau ? parseInt(String(p.ngay_bat_dau).slice(0, 4), 10) : null);
+      if (y && !isNaN(y) && y >= 2000 && y <= 2100) {
+        yearsSet.add(y);
+      }
+    });
+    if (selectedYear && !isNaN(selectedYear) && selectedYear >= 2000 && selectedYear <= 2100) {
       yearsSet.add(Number(selectedYear));
+    }
+    if (yearsSet.size === 0) {
+      yearsSet.add(new Date().getFullYear());
     }
     return Array.from(yearsSet).sort((a, b) => b - a);
   }, [chuongTrinhList, selectedYear]);
@@ -144,7 +187,7 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
         const merged = { ...prev, ...parsed };
         try {
           localStorage.setItem(`ubkt_scan_${selectedYear}`, JSON.stringify(merged));
-        } catch {}
+        } catch { }
         return merged;
       });
     };
@@ -234,7 +277,7 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
         const next = { ...prev, [ctId]: scanData };
         try {
           localStorage.setItem(`ubkt_scan_${selectedYear}`, JSON.stringify(next));
-        } catch {}
+        } catch { }
         return next;
       });
 
@@ -257,11 +300,14 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
         setToast(null);
       }, 6000);
 
-      // Ghi vào Firestore
+      // Ghi vào Firestore (kèm sessionId để tuân thủ Security Rules hasValidSession)
+      const currentSessionId = sessionStore.getSessionId();
       try {
         try {
           await updateDoc(docRef, {
             [`scanned.${ctId}`]: scanData,
+            updated_at: nowIso,
+            ...(currentSessionId ? { sessionId: currentSessionId } : {}),
           });
         } catch {
           // Nếu document chưa tồn tại, setDoc với đối tượng lồng nhau { scanned: { [ctId]: scanData } }
@@ -273,6 +319,8 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
               scanned: {
                 [ctId]: scanData,
               },
+              updated_at: nowIso,
+              ...(currentSessionId ? { sessionId: currentSessionId } : {}),
             },
             { merge: true }
           );
@@ -287,7 +335,7 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
         delete next[ctId];
         try {
           localStorage.setItem(`ubkt_scan_${selectedYear}`, JSON.stringify(next));
-        } catch {}
+        } catch { }
         return next;
       });
 
@@ -297,16 +345,21 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
       }
 
       // Ghi vào Firestore
+      const currentSessionId = sessionStore.getSessionId();
       try {
         try {
           await updateDoc(docRef, {
             [`scanned.${ctId}`]: deleteField(),
+            updated_at: new Date().toISOString(),
+            ...(currentSessionId ? { sessionId: currentSessionId } : {}),
           });
         } catch {
           await setDoc(
             docRef,
             {
               [`scanned.${ctId}`]: deleteField(),
+              updated_at: new Date().toISOString(),
+              ...(currentSessionId ? { sessionId: currentSessionId } : {}),
             },
             { merge: true }
           );
@@ -337,22 +390,27 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
       delete next[ctId];
       try {
         localStorage.setItem(`ubkt_scan_${selectedYear}`, JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
 
     // Cập nhật Firestore
     const docRef = doc(firestoreDb, 'system_config', `scan_${selectedYear}`);
+    const currentSessionId = sessionStore.getSessionId();
     try {
       try {
         await updateDoc(docRef, {
           [`scanned.${ctId}`]: deleteField(),
+          updated_at: new Date().toISOString(),
+          ...(currentSessionId ? { sessionId: currentSessionId } : {}),
         });
       } catch {
         await setDoc(
           docRef,
           {
             [`scanned.${ctId}`]: deleteField(),
+            updated_at: new Date().toISOString(),
+            ...(currentSessionId ? { sessionId: currentSessionId } : {}),
           },
           { merge: true }
         );
@@ -449,13 +507,12 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
     return (
       <tr
         key={item.id}
-        className={`transition-all duration-300 ${
-          isFading
+        className={`transition-all duration-300 ${isFading
             ? 'opacity-0 scale-95 pointer-events-none'
             : item.isScanned
-            ? 'bg-emerald-50/40 hover:bg-emerald-50/70'
-            : 'hover:bg-slate-50/80'
-        }`}
+              ? 'bg-emerald-50/40 hover:bg-emerald-50/70'
+              : 'hover:bg-slate-50/80'
+          }`}
       >
         {/* Ô tích scan */}
         <td className="py-3 px-3 text-center align-middle">
@@ -471,9 +528,8 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
                   : 'Bấm để đánh dấu đã scan (chuyển sang Đã scan)'
                 : 'Chỉ Quản trị viên (ADMIN) mới có quyền đánh dấu scan'
             }
-            className={`w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 transition ${
-              isAdmin ? 'cursor-pointer hover:border-emerald-500' : 'cursor-not-allowed opacity-60'
-            }`}
+            className={`w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 transition ${isAdmin ? 'cursor-pointer hover:border-emerald-500' : 'cursor-not-allowed opacity-60'
+              }`}
           />
         </td>
 
@@ -502,12 +558,11 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
         <td className="py-3 px-3 text-center align-middle">
           {item.chiBoProgress ? (
             <span
-              className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border whitespace-nowrap ${
-                item.chiBoProgress.split('/')[0] === item.chiBoProgress.split('/')[1] &&
-                item.chiBoProgress !== '0/0'
+              className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border whitespace-nowrap ${item.chiBoProgress.split('/')[0] === item.chiBoProgress.split('/')[1] &&
+                  item.chiBoProgress !== '0/0'
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   : 'bg-slate-100 text-slate-700 border-slate-200'
-              }`}
+                }`}
               title="Số cuộc đã scan trên tổng số cuộc của chi bộ này trong năm"
             >
               {item.chiBoProgress}
@@ -541,13 +596,12 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
     return (
       <div
         key={item.id}
-        className={`bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 space-y-2.5 ${
-          isFading
+        className={`bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 space-y-2.5 ${isFading
             ? 'opacity-0 scale-95 pointer-events-none'
             : item.isScanned
-            ? 'bg-emerald-50/25 border-emerald-200'
-            : ''
-        }`}
+              ? 'bg-emerald-50/25 border-emerald-200'
+              : ''
+          }`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start space-x-1.5">
@@ -564,9 +618,8 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
                       : 'Đánh dấu đã scan'
                     : 'Chỉ Quản trị viên (ADMIN) mới có quyền đánh dấu scan'
                 }
-                className={`w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 ${
-                  isAdmin ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
-                }`}
+                className={`w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 ${isAdmin ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
+                  }`}
               />
             </label>
             <div>
@@ -628,7 +681,13 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
             <select
               id="scan-year-select"
               value={selectedYear}
-              onChange={(e) => setSelectedYear(Number(e.target.value))}
+              onChange={(e) => {
+                const y = Number(e.target.value);
+                setSelectedYear(y);
+                try {
+                  localStorage.setItem('ubkt_scan_selected_year', String(y));
+                } catch { }
+              }}
               className="text-xs font-bold border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50 text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-500 cursor-pointer"
             >
               {availableYears.map((y) => (
@@ -688,9 +747,8 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
               </div>
               <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
                 <div
-                  className={`h-full transition-all duration-300 ${
-                    isCompletedAll ? 'bg-emerald-500' : 'bg-blue-600'
-                  }`}
+                  className={`h-full transition-all duration-300 ${isCompletedAll ? 'bg-emerald-500' : 'bg-blue-600'
+                    }`}
                   style={{
                     width: `${stats.tongChiBo > 0 ? Math.min(100, (stats.chiBoDaScanDu / stats.tongChiBo) * 100) : 0}%`,
                   }}
@@ -714,9 +772,8 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
               </div>
               <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
                 <div
-                  className={`h-full transition-all duration-300 ${
-                    isCompletedAll ? 'bg-emerald-500' : 'bg-indigo-600'
-                  }`}
+                  className={`h-full transition-all duration-300 ${isCompletedAll ? 'bg-emerald-500' : 'bg-indigo-600'
+                    }`}
                   style={{
                     width: `${stats.tongCuoc > 0 ? Math.min(100, (stats.daScanCuoc / stats.tongCuoc) * 100) : 0}%`,
                   }}
@@ -740,20 +797,18 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
           <button
             type="button"
             onClick={() => setFilterMode('CHUA_SCAN')}
-            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
-              filterMode === 'CHUA_SCAN'
+            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${filterMode === 'CHUA_SCAN'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
-            }`}
+              }`}
           >
             <Clock className="w-3.5 h-3.5 text-amber-600" />
             <span>Chưa scan</span>
             <span
-              className={`ml-1 px-1.5 py-0.2 rounded-full text-[10.5px] ${
-                filterMode === 'CHUA_SCAN'
+              className={`ml-1 px-1.5 py-0.2 rounded-full text-[10.5px] ${filterMode === 'CHUA_SCAN'
                   ? 'bg-amber-100 text-amber-800'
                   : 'bg-slate-300/60 text-slate-700'
-              }`}
+                }`}
             >
               {chuaScanCount}
             </span>
@@ -762,20 +817,18 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
           <button
             type="button"
             onClick={() => setFilterMode('DA_SCAN')}
-            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
-              filterMode === 'DA_SCAN'
+            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${filterMode === 'DA_SCAN'
                 ? 'bg-white text-emerald-800 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
-            }`}
+              }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
             <span>Đã scan</span>
             <span
-              className={`ml-1 px-1.5 py-0.2 rounded-full text-[10.5px] ${
-                filterMode === 'DA_SCAN'
+              className={`ml-1 px-1.5 py-0.2 rounded-full text-[10.5px] ${filterMode === 'DA_SCAN'
                   ? 'bg-emerald-100 text-emerald-800'
                   : 'bg-slate-300/60 text-slate-700'
-              }`}
+                }`}
             >
               {daScanCount}
             </span>
@@ -784,20 +837,18 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
           <button
             type="button"
             onClick={() => setFilterMode('ALL')}
-            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
-              filterMode === 'ALL'
+            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${filterMode === 'ALL'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
-            }`}
+              }`}
           >
             <Filter className="w-3.5 h-3.5 text-slate-500" />
             <span>Tất cả</span>
             <span
-              className={`ml-1 px-1.5 py-0.2 rounded-full text-[10.5px] ${
-                filterMode === 'ALL'
+              className={`ml-1 px-1.5 py-0.2 rounded-full text-[10.5px] ${filterMode === 'ALL'
                   ? 'bg-slate-100 text-slate-800'
                   : 'bg-slate-300/60 text-slate-700'
-              }`}
+                }`}
             >
               {stats.tongCuoc}
             </span>
@@ -819,8 +870,30 @@ export const ScanHoSoTab: React.FC<ScanHoSoTabProps> = ({ user }) => {
           <p className="text-xs font-medium">Đang tải danh sách chương trình...</p>
         </div>
       ) : stats.tongCuoc === 0 ? (
-        <div className="p-8 text-center bg-white rounded-xl border border-slate-200 shadow-2xs text-slate-500">
-          <p className="text-xs">Không có cuộc kiểm tra, giám sát hằng năm trong năm {selectedYear}</p>
+        <div className="p-8 text-center bg-white rounded-xl border border-slate-200 shadow-2xs text-slate-500 space-y-3">
+          <p className="text-xs font-medium">Không có cuộc kiểm tra, giám sát hằng năm trong năm {selectedYear}</p>
+          {availableYears.filter((y) => y !== selectedYear).length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <span className="text-xs text-slate-500">Chuyển sang năm có dữ liệu:</span>
+              {availableYears
+                .filter((y) => y !== selectedYear)
+                .map((y) => (
+                  <button
+                    key={y}
+                    type="button"
+                    onClick={() => {
+                      setSelectedYear(y);
+                      try {
+                        localStorage.setItem('ubkt_scan_selected_year', String(y));
+                      } catch { }
+                    }}
+                    className="px-3 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-lg text-xs font-bold transition cursor-pointer"
+                  >
+                    Năm {y}
+                  </button>
+                ))}
+            </div>
+          )}
         </div>
       ) : filterMode === 'CHUA_SCAN' && chuaScanCount === 0 ? (
         /* Khi xem tab Chưa scan nhưng đã scan xong tất cả */

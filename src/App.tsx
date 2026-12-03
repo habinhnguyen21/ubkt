@@ -24,6 +24,7 @@ import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { isSameData } from './utils/syncUtils';
 import { sanitizeUserForCloud } from './utils/passwordCrypto';
 import { sessionStore, SESSION_IDLE_TIMEOUT_MS } from './utils/sessionStore';
+import { isUserAdmin } from './utils/permissionScope';
 
 const ThongKeManager = lazy(() => import('./components/ThongKeManager'));
 const BaoCaoManager = lazy(() => import('./components/BaoCaoManager'));
@@ -95,7 +96,7 @@ export function App() {
   });
 
   const handleTabChange = useCallback((tab: TabKey) => {
-    if ((tab === 'bao_cao' || tab === 'kho_pdf') && currentUser?.vai_tro !== 'ADMIN') {
+    if ((tab === 'bao_cao' || tab === 'kho_pdf') && !isUserAdmin(currentUser)) {
       tab = 'tong_quan';
     }
     setActiveTab(tab);
@@ -152,7 +153,7 @@ export function App() {
 
     if (isRequestingBaoCao) {
       if (!user) return;
-      if (user.vai_tro !== 'ADMIN') {
+      if (!isUserAdmin(user)) {
         setActiveTab('tong_quan');
         if (window.history && window.history.replaceState) {
           window.history.replaceState(null, '', window.location.pathname + '#tong-quan');
@@ -163,6 +164,8 @@ export function App() {
         setTimeout(() => setAccessDeniedMessage(null), 5000);
         return;
       }
+      setActiveTab('bao_cao');
+      return;
     }
 
     const isRequestingKhoPdf =
@@ -175,7 +178,7 @@ export function App() {
 
     if (isRequestingKhoPdf) {
       if (!user) return;
-      if (user.vai_tro !== 'ADMIN') {
+      if (!isUserAdmin(user)) {
         setActiveTab('tong_quan');
         if (window.history && window.history.replaceState) {
           window.history.replaceState(null, '', window.location.pathname + '#tong-quan');
@@ -186,11 +189,13 @@ export function App() {
         setTimeout(() => setAccessDeniedMessage(null), 5000);
         return;
       }
+      setActiveTab('kho_pdf');
+      return;
     }
 
     const targetTab = HASH_TO_TAB[hash];
     if (targetTab) {
-      if ((targetTab === 'bao_cao' || targetTab === 'kho_pdf') && user?.vai_tro !== 'ADMIN') {
+      if ((targetTab === 'bao_cao' || targetTab === 'kho_pdf') && !isUserAdmin(user)) {
         setActiveTab('tong_quan');
       } else {
         setActiveTab(targetTab);
@@ -226,7 +231,7 @@ export function App() {
     };
     window.addEventListener('ubkt_data_synced', handleDataSynced);
 
-    let cleanupRealtime = () => {};
+    let cleanupRealtime = () => { };
 
     // Khởi tạo bộ lắng nghe xác thực Firebase Auth và đồng bộ Firestore
     const unsubAuth = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -242,7 +247,7 @@ export function App() {
         if (sessionStore.isSessionExpired()) {
           console.warn('[App] Phiên đăng nhập đã hết hạn tuyệt đối 12 giờ.');
           sessionStore.clearSession();
-          await signOut(auth).catch(() => {});
+          await signOut(auth).catch(() => { });
           setCurrentUser(null);
           setIsSessionLocked(false);
           setIsAuthChecking(false);
@@ -277,13 +282,13 @@ export function App() {
               };
               sessionStore.setCurrentUser(storedUser);
             }
-          } catch {}
+          } catch { }
         }
 
         if (!storedUser || !sessionStore.getSessionId()) {
           console.warn('[App] Không tìm thấy phiên hợp lệ trên thiết bị hoặc Firebase UID không khớp. Buộc đăng xuất.');
           sessionStore.clearSession();
-          await signOut(auth).catch(() => {});
+          await signOut(auth).catch(() => { });
           setCurrentUser(null);
           setIsSessionLocked(false);
           setIsAuthChecking(false);
@@ -319,7 +324,7 @@ export function App() {
             if (cloudUser.trang_thai === 0) {
               console.warn('[App] Tài khoản đang bị tạm khóa.');
               sessionStore.clearSession();
-              await signOut(auth).catch(() => {});
+              await signOut(auth).catch(() => { });
               setCurrentUser(null);
               setIsSessionLocked(false);
               setIsAuthChecking(false);
@@ -340,13 +345,13 @@ export function App() {
                 doc(firestoreDb, 'users', firebaseUser.uid),
                 { activeSessionId: localSessionId },
                 { merge: true }
-              ).catch(() => {});
+              ).catch(() => { });
             } else if (cloudUser.activeSessionId !== localSessionId) {
               console.warn(
                 `[App] Phiên không hợp lệ hoặc đã bị thay thế trên thiết bị khác: cloud=${cloudUser.activeSessionId}, local=${localSessionId}. Buộc đăng nhập lại.`
               );
               sessionStore.clearSession();
-              await signOut(auth).catch(() => {});
+              await signOut(auth).catch(() => { });
               setCurrentUser(null);
               setIsSessionLocked(false);
               setIsAuthChecking(false);
@@ -441,7 +446,7 @@ export function App() {
       setKickMessage('Vui lòng đăng nhập lại để liên kết Firebase UID và kết nối Cloud.');
       centralDataService.stopRealtimeSync();
       cloudSyncService.stopAutoSync();
-      signOut(auth).catch(() => {});
+      signOut(auth).catch(() => { });
       sessionStore.clearSession();
       setCurrentUser(null);
       setIsSessionLocked(false);
@@ -554,13 +559,13 @@ export function App() {
           // 2. Dừng đồng bộ và xóa phiên làm việc
           centralDataService.stopRealtimeSync();
           cloudSyncService.stopAutoSync();
-          await signOut(auth).catch(() => {});
-          await api.logout().catch(() => {});
+          await signOut(auth).catch(() => { });
+          await api.logout().catch(() => { });
           sessionStore.clearSession();
           setActiveTab('tong_quan');
           try {
             localStorage.removeItem('ubkt_active_tab');
-          } catch {}
+          } catch { }
 
           // 3. Chuyển trạng thái về LoginModal với thông báo rõ ràng
           setCurrentUser(null);
@@ -599,20 +604,20 @@ export function App() {
     cloudSyncService.performTwoWaySync(true).then(() => {
       fetchAppInfo();
       window.dispatchEvent(new CustomEvent('ubkt_reminders_sync'));
-    }).catch(() => {});
+    }).catch(() => { });
   };
 
   const handleLogout = useCallback(() => {
     setKickMessage(null);
     centralDataService.stopRealtimeSync();
     cloudSyncService.stopAutoSync();
-    signOut(auth).catch(() => {});
-    api.logout().catch(() => {});
+    signOut(auth).catch(() => { });
+    api.logout().catch(() => { });
     sessionStore.clearSession();
     setActiveTab('tong_quan');
     try {
       localStorage.removeItem('ubkt_active_tab');
-    } catch {}
+    } catch { }
     setCurrentUser(null);
     setIsSessionLocked(false);
     if (typeof window !== 'undefined' && window.location.hash) {
@@ -680,7 +685,7 @@ export function App() {
           </Suspense>
         );
       case 'bao_cao':
-        if (currentUser.vai_tro !== 'ADMIN') {
+        if (!isUserAdmin(currentUser)) {
           return <Dashboard currentUser={currentUser} appInfo={appInfo} />;
         }
         return (

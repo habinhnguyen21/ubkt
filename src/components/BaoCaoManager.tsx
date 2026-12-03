@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { FileCheck } from 'lucide-react';
 import type { User } from '../types';
 import { ScanHoSoTab } from './baocao/ScanHoSoTab';
+import { isUserAdmin } from '../utils/permissionScope';
 
 export interface BaoCaoTabConfig {
   id: string;
@@ -28,7 +29,7 @@ interface BaoCaoManagerProps {
 export const BaoCaoManager: React.FC<BaoCaoManagerProps> = ({ user }) => {
   const [activeTabId, setActiveTabId] = useState<string>(BAO_CAO_TABS[0]?.id || 'scan_ho_so');
 
-  if (user.vai_tro !== 'ADMIN') {
+  if (!isUserAdmin(user)) {
     return (
       <div className="max-w-xl mx-auto my-12 p-6 bg-white rounded-xl border border-slate-200 text-center shadow-xs">
         <h3 className="text-base font-bold text-slate-800 mb-2">Giới hạn quyền truy cập</h3>
@@ -55,11 +56,10 @@ export const BaoCaoManager: React.FC<BaoCaoManagerProps> = ({ user }) => {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTabId(tab.id)}
-                className={`inline-flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  isActive
+                className={`inline-flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${isActive
                     ? 'bg-blue-700 text-white shadow-xs'
                     : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'
-                }`}
+                  }`}
               >
                 {Icon && <Icon className={`w-4 h-4 ${isActive ? 'text-blue-100' : 'text-slate-500'}`} />}
                 <span>{tab.label}</span>

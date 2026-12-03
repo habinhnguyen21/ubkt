@@ -150,7 +150,8 @@ export function computeScanStats(
     const loai = p.loai_chuong_trinh || 'HANG_NAM';
     if (loai !== 'HANG_NAM') return false;
 
-    return Number(p.nam) === targetYear;
+    const pYear = Number(p.nam) || (p.ngay_bat_dau ? parseInt(String(p.ngay_bat_dau).slice(0, 4), 10) : null);
+    return pYear === targetYear;
   });
 
   const tongCuoc = validYearItems.length;
@@ -235,7 +236,8 @@ export function filterScanPrograms(
     const loai = p.loai_chuong_trinh || 'HANG_NAM';
     if (loai !== 'HANG_NAM') return false;
 
-    return Number(p.nam) === targetYear;
+    const pYear = Number(p.nam) || (p.ngay_bat_dau ? parseInt(String(p.ngay_bat_dau).slice(0, 4), 10) : null);
+    return pYear === targetYear;
   });
 
   // 3. Lọc theo chế độ xem / công tắc scan
@@ -259,10 +261,10 @@ export function filterScanPrograms(
         p.trang_thai === 'QUA_HAN'
           ? 'qua han'
           : p.trang_thai === 'DANG_THUC_HIEN'
-          ? 'dang thuc hien'
-          : p.trang_thai === 'DA_HOAN_THANH'
-          ? 'hoan thanh da hoan thanh'
-          : 'chua thuc hien';
+            ? 'dang thuc hien'
+            : p.trang_thai === 'DA_HOAN_THANH'
+              ? 'hoan thanh da hoan thanh'
+              : 'chua thuc hien';
 
       const loaiHinhText =
         p.loai_hinh === 'KIEM_TRA' ? 'kiem tra kt' : p.loai_hinh === 'GIAM_SAT' ? 'giam sat gs' : '';

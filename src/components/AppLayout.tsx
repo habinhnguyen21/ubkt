@@ -4,6 +4,7 @@ import logoUbkt from '../assets/logo-ubkt.jpg';
 import { cloudSyncService } from '../services/cloudSyncService';
 import { NotificationBell } from './NotificationBell';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { isUserAdmin } from '../utils/permissionScope';
 
 type TabKey =
   | 'tong_quan'
@@ -100,29 +101,29 @@ export function AppLayout({
   }, [isMobile]);
 
   const menuItems: { key: TabKey; icon: string; label: string; badge?: number }[] =
-    currentUser.vai_tro === 'ADMIN'
+    isUserAdmin(currentUser)
       ? [
-          { key: 'tong_quan', icon: '⊞', label: 'Tổng quan' },
-          { key: 'don_vi', icon: '🏛', label: 'Cơ cấu Tổ chức' },
-          { key: 'phan_cong', icon: '👥', label: 'Phân công quản lý' },
-          { key: 'chuong_trinh', icon: '📋', label: 'Chương trình KT-GS' },
-          { key: 'ho_so_dia_ban', icon: '📍', label: 'Hồ sơ địa bàn' },
-          { key: 'don_thu', icon: '📬', label: 'Quản lý Đơn thư' },
-          { key: 'lich_thang', icon: '📅', label: 'Lịch theo tháng' },
-          { key: 'kho_pdf', icon: '🗄️', label: 'Kho dữ liệu' },
-          { key: 'thong_ke', icon: '📊', label: 'Thống kê' },
-          { key: 'bao_cao', icon: '📄', label: 'Báo cáo' },
-        ]
+        { key: 'tong_quan', icon: '⊞', label: 'Tổng quan' },
+        { key: 'don_vi', icon: '🏛', label: 'Cơ cấu Tổ chức' },
+        { key: 'phan_cong', icon: '👥', label: 'Phân công quản lý' },
+        { key: 'chuong_trinh', icon: '📋', label: 'Chương trình KT-GS' },
+        { key: 'ho_so_dia_ban', icon: '📍', label: 'Hồ sơ địa bàn' },
+        { key: 'don_thu', icon: '📬', label: 'Quản lý Đơn thư' },
+        { key: 'lich_thang', icon: '📅', label: 'Lịch theo tháng' },
+        { key: 'kho_pdf', icon: '🗄️', label: 'Kho dữ liệu' },
+        { key: 'thong_ke', icon: '📊', label: 'Thống kê' },
+        { key: 'bao_cao', icon: '📄', label: 'Báo cáo' },
+      ]
       : [
-          { key: 'tong_quan', icon: '⊞', label: 'Tổng quan' },
-          { key: 'don_vi', icon: '🏛', label: 'Cơ cấu Tổ chức' },
-          { key: 'phan_cong', icon: '👥', label: 'Phân công quản lý' },
-          { key: 'chuong_trinh', icon: '📋', label: 'Chương trình KT-GS' },
-          { key: 'ho_so_dia_ban', icon: '📍', label: 'Hồ sơ địa bàn' },
-          { key: 'don_thu', icon: '📬', label: 'Quản lý Đơn thư' },
-          { key: 'lich_thang', icon: '📅', label: 'Lịch theo tháng' },
-          { key: 'thong_ke', icon: '📊', label: 'Thống kê' },
-        ];
+        { key: 'tong_quan', icon: '⊞', label: 'Tổng quan' },
+        { key: 'don_vi', icon: '🏛', label: 'Cơ cấu Tổ chức' },
+        { key: 'phan_cong', icon: '👥', label: 'Phân công quản lý' },
+        { key: 'chuong_trinh', icon: '📋', label: 'Chương trình KT-GS' },
+        { key: 'ho_so_dia_ban', icon: '📍', label: 'Hồ sơ địa bàn' },
+        { key: 'don_thu', icon: '📬', label: 'Quản lý Đơn thư' },
+        { key: 'lich_thang', icon: '📅', label: 'Lịch theo tháng' },
+        { key: 'thong_ke', icon: '📊', label: 'Thống kê' },
+      ];
 
   const SIDEBAR_W = sidebarCollapsed ? 60 : 220;
   const currentTabLabel = menuItems.find((m) => m.key === activeTab)?.label ?? 'Tổng quan';
@@ -137,7 +138,7 @@ export function AppLayout({
   const handleLogoClick = () => {
     try {
       localStorage.setItem('ubkt_active_tab', 'tong_quan');
-    } catch {}
+    } catch { }
     onTabChange('tong_quan');
     onRefresh();
     if (isMobile) {
@@ -754,13 +755,13 @@ export function AppLayout({
                   },
                   ...(onLockSession
                     ? [
-                        {
-                          icon: '🔒',
-                          label: 'Khóa màn hình',
-                          id: 'menu-lock-screen',
-                          action: onLockSession,
-                        },
-                      ]
+                      {
+                        icon: '🔒',
+                        label: 'Khóa màn hình',
+                        id: 'menu-lock-screen',
+                        action: onLockSession,
+                      },
+                    ]
                     : []),
                   null,
                   {
