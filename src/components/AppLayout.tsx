@@ -123,6 +123,7 @@ export function AppLayout({
         { key: 'don_thu', icon: '📬', label: 'Quản lý Đơn thư' },
         { key: 'lich_thang', icon: '📅', label: 'Lịch theo tháng' },
         { key: 'thong_ke', icon: '📊', label: 'Thống kê' },
+        { key: 'bao_cao', icon: '📄', label: 'Báo cáo' },
       ];
 
   const SIDEBAR_W = sidebarCollapsed ? 60 : 220;

@@ -96,7 +96,7 @@ export function App() {
   });
 
   const handleTabChange = useCallback((tab: TabKey) => {
-    if ((tab === 'bao_cao' || tab === 'kho_pdf') && !isUserAdmin(currentUser)) {
+    if (tab === 'kho_pdf' && !isUserAdmin(currentUser)) {
       tab = 'tong_quan';
     }
     setActiveTab(tab);
@@ -153,17 +153,6 @@ export function App() {
 
     if (isRequestingBaoCao) {
       if (!user) return;
-      if (!isUserAdmin(user)) {
-        setActiveTab('tong_quan');
-        if (window.history && window.history.replaceState) {
-          window.history.replaceState(null, '', window.location.pathname + '#tong-quan');
-        } else {
-          window.location.hash = '#tong-quan';
-        }
-        setAccessDeniedMessage('Từ chối truy cập: Tài khoản Biên tập viên không có quyền truy cập phân hệ Báo cáo.');
-        setTimeout(() => setAccessDeniedMessage(null), 5000);
-        return;
-      }
       setActiveTab('bao_cao');
       return;
     }
@@ -195,7 +184,7 @@ export function App() {
 
     const targetTab = HASH_TO_TAB[hash];
     if (targetTab) {
-      if ((targetTab === 'bao_cao' || targetTab === 'kho_pdf') && !isUserAdmin(user)) {
+      if (targetTab === 'kho_pdf' && !isUserAdmin(user)) {
         setActiveTab('tong_quan');
       } else {
         setActiveTab(targetTab);
@@ -685,9 +674,6 @@ export function App() {
           </Suspense>
         );
       case 'bao_cao':
-        if (!isUserAdmin(currentUser)) {
-          return <Dashboard currentUser={currentUser} appInfo={appInfo} />;
-        }
         return (
           <Suspense
             fallback={
