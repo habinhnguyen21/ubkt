@@ -40,9 +40,7 @@ import {
   Building2,
   CheckCircle2,
   X,
-  MapPin,
   GitCompare,
-  ArrowRight,
   Home,
   ChevronLeft,
   ChevronRight,
@@ -66,7 +64,6 @@ import {
   Upload,
   ChevronDown,
   SlidersHorizontal,
-  FolderOpen,
 } from 'lucide-react';
 import { ChuongTrinhImportExcelModal } from './chuongtrinh/ChuongTrinhImportExcelModal';
 import { ChinhTienDoNamModal } from './chuongtrinh/ChinhTienDoNamModal';
@@ -2204,22 +2201,6 @@ export const ChuongTrinhManager: React.FC<ChuongTrinhManagerProps> = ({ user, on
 
 
 
-
-  // Điều hướng liên kết sang tab Hồ sơ địa bàn
-  const handleLinkToDiaBan = (donViId?: string | null, tenDonVi?: string | null) => {
-    if (donViId) {
-      localStorage.setItem('ubkt_target_dia_ban_id', donViId);
-    }
-    window.dispatchEvent(
-      new CustomEvent('ubkt_navigate', {
-        detail: {
-          tab: 'ho_so_dia_ban',
-          donViId: donViId || undefined,
-          tenDonVi: tenDonVi || undefined,
-        },
-      })
-    );
-  };
 
   // Mở modal quản lý & nạp bảng đối chiếu thay đổi, bổ sung
   const handleOpenThayDoiModal = (item: ChuongTrinhKtGs) => {
@@ -4646,7 +4627,6 @@ export const ChuongTrinhManager: React.FC<ChuongTrinhManagerProps> = ({ user, on
                   onDelete={setDeleteTarget}
                   onQuickDangThucHien={handleQuickSetDangThucHien}
                   onQuickHoanThanh={handleQuickSetHoanThanh}
-                  onLinkToDiaBan={handleLinkToDiaBan}
                   renderAssignedOfficers={renderAssignedOfficers}
                   allDonVi={allDonVi}
                   isNhiemKy={false}
@@ -5191,19 +5171,7 @@ export const ChuongTrinhManager: React.FC<ChuongTrinhManagerProps> = ({ user, on
                                       const targetDv =
                                         (item.doi_tuong_don_vi_id && allDonVi.find((d) => d.id === item.doi_tuong_don_vi_id)) ||
                                         allDonVi.find((d) => d.ten.toLowerCase() === (item.doi_tuong || '').toLowerCase());
-                                      if (targetDv) {
-                                        return (
-                                          <button
-                                            type="button"
-                                            onClick={() => handleLinkToDiaBan(targetDv.id, targetDv.ten)}
-                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition cursor-pointer"
-                                            title={`Mở hồ sơ địa bàn của ${targetDv.ten}`}
-                                          >
-                                            <FolderOpen className="w-2.5 h-2.5 text-blue-600" />
-                                            <span>Hồ sơ địa bàn</span>
-                                          </button>
-                                        );
-                                      }
+                                      void targetDv;
                                       return null;
                                     })()}
                                   </div>
@@ -6573,23 +6541,6 @@ export const ChuongTrinhManager: React.FC<ChuongTrinhManagerProps> = ({ user, on
                                   </span>
                                 </span>
 
-                                {td.don_vi_id && (
-                                  <div>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setManagingThayDoiItem(null);
-                                        handleLinkToDiaBan(td.don_vi_id, td.ten_don_vi);
-                                      }}
-                                      className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-100 hover:bg-blue-200 text-blue-900 border border-blue-300 transition cursor-pointer"
-                                      title="Chuyển ngay sang xem Hồ sơ địa bàn của đơn vị này"
-                                    >
-                                      <MapPin className="w-3 h-3 text-blue-700" />
-                                      <span>Link vào Hồ sơ địa bàn</span>
-                                      <ArrowRight className="w-3 h-3" />
-                                    </button>
-                                  </div>
-                                )}
                               </div>
                             </td>
 

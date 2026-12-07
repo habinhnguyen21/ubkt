@@ -11,7 +11,6 @@ import { ChuongTrinhManager } from './components/ChuongTrinhManager';
 import { LichThangManager } from './components/LichThangManager';
 import { AuditLogModal } from './components/AuditLogModal';
 import UserManager from './components/UserManager';
-import { HoSoDiaBanManager } from './components/HoSoDiaBanManager';
 import { DonThuManager } from './components/DonThuManager';
 import { CloudSyncModal } from './components/CloudSyncModal';
 import { VersionConflictModal } from './components/VersionConflictModal';
@@ -27,7 +26,7 @@ import { sessionStore, SESSION_IDLE_TIMEOUT_MS } from './utils/sessionStore';
 const ThongKeManager = lazy(() => import('./components/ThongKeManager'));
 const BaoCaoManager = lazy(() => import('./components/BaoCaoManager'));
 
-type TabKey = 'tong_quan' | 'don_vi' | 'phan_cong' | 'chuong_trinh' | 'ho_so_dia_ban' | 'don_thu' | 'lich_thang' | 'thong_ke' | 'bao_cao';
+type TabKey = 'tong_quan' | 'don_vi' | 'phan_cong' | 'chuong_trinh' | 'don_thu' | 'lich_thang' | 'thong_ke' | 'bao_cao';
 
 const HASH_TO_TAB: Record<string, TabKey> = {
   '#tong-quan': 'tong_quan',
@@ -38,8 +37,6 @@ const HASH_TO_TAB: Record<string, TabKey> = {
   '#phan_cong': 'phan_cong',
   '#chuong-trinh': 'chuong_trinh',
   '#chuong_trinh': 'chuong_trinh',
-  '#ho-so-dia-ban': 'ho_so_dia_ban',
-  '#ho_so_dia_ban': 'ho_so_dia_ban',
   '#don-thu': 'don_thu',
   '#don_thu': 'don_thu',
   '#lich-thang': 'lich_thang',
@@ -84,7 +81,7 @@ export function App() {
       if (fromHash) return fromHash;
     }
     const saved = localStorage.getItem('ubkt_active_tab');
-    const validTabs: TabKey[] = ['tong_quan', 'don_vi', 'phan_cong', 'chuong_trinh', 'ho_so_dia_ban', 'don_thu', 'lich_thang', 'thong_ke', 'bao_cao'];
+    const validTabs: TabKey[] = ['tong_quan', 'don_vi', 'phan_cong', 'chuong_trinh', 'don_thu', 'lich_thang', 'thong_ke', 'bao_cao'];
     if (saved && validTabs.includes(saved as TabKey)) {
       return saved as TabKey;
     }
@@ -92,7 +89,7 @@ export function App() {
   });
 
   const handleTabChange = useCallback((tab: TabKey) => {
-    const validTabs: TabKey[] = ['tong_quan', 'don_vi', 'phan_cong', 'chuong_trinh', 'ho_so_dia_ban', 'don_thu', 'lich_thang', 'thong_ke', 'bao_cao'];
+    const validTabs: TabKey[] = ['tong_quan', 'don_vi', 'phan_cong', 'chuong_trinh', 'don_thu', 'lich_thang', 'thong_ke', 'bao_cao'];
     if (!validTabs.includes(tab)) {
       tab = 'tong_quan';
     }
@@ -103,7 +100,6 @@ export function App() {
       don_vi: '#don-vi',
       phan_cong: '#phan-cong',
       chuong_trinh: '#chuong-trinh',
-      ho_so_dia_ban: '#ho-so-dia-ban',
       don_thu: '#don-thu',
       lich_thang: '#lich-thang',
       thong_ke: '#thong-ke',
@@ -162,6 +158,32 @@ export function App() {
       pathname.endsWith('/kho_pdf');
 
     if (isRequestingKhoPdf) {
+      if (!user) return;
+      setActiveTab('tong_quan');
+      try {
+        localStorage.setItem('ubkt_active_tab', 'tong_quan');
+      } catch { }
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', window.location.pathname + '#tong-quan');
+      } else {
+        window.location.hash = '#tong-quan';
+      }
+      return;
+    }
+
+    const isRequestingDiaBan =
+      hash.includes('ho-so-dia-ban') ||
+      hash.includes('ho_so_dia_ban') ||
+      hash.includes('hosodiaban') ||
+      hash.includes('diaban') ||
+      search.includes('tab=ho_so_dia_ban') ||
+      search.includes('tab=ho-so-dia-ban') ||
+      search.includes('tab=hosodiaban') ||
+      search.includes('tab=diaban') ||
+      pathname.endsWith('/ho-so-dia-ban') ||
+      pathname.endsWith('/ho_so_dia_ban');
+
+    if (isRequestingDiaBan) {
       if (!user) return;
       setActiveTab('tong_quan');
       try {
@@ -638,8 +660,6 @@ export function App() {
         );
       case 'chuong_trinh':
         return <ChuongTrinhManager user={currentUser} onDataChanged={fetchAppInfo} />;
-      case 'ho_so_dia_ban':
-        return <HoSoDiaBanManager user={currentUser} />;
       case 'don_thu':
         return <DonThuManager user={currentUser} onDataChanged={fetchAppInfo} />;
       case 'lich_thang':

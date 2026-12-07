@@ -10,7 +10,6 @@ type TabKey =
   | 'don_vi'
   | 'phan_cong'
   | 'chuong_trinh'
-  | 'ho_so_dia_ban'
   | 'don_thu'
   | 'lich_thang'
   | 'thong_ke'
@@ -103,7 +102,6 @@ export function AppLayout({
     { key: 'don_vi', icon: '🏛', label: 'Cơ cấu Tổ chức' },
     { key: 'phan_cong', icon: '👥', label: 'Phân công quản lý' },
     { key: 'chuong_trinh', icon: '📋', label: 'Chương trình KT-GS' },
-    { key: 'ho_so_dia_ban', icon: '📍', label: 'Hồ sơ địa bàn' },
     { key: 'don_thu', icon: '📬', label: 'Quản lý Đơn thư' },
     { key: 'lich_thang', icon: '📅', label: 'Lịch theo tháng' },
     { key: 'thong_ke', icon: '📊', label: 'Thống kê' },

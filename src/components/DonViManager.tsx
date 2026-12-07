@@ -22,8 +22,6 @@ import {
   exportUnitsToCsv,
 } from '../services/donViService';
 import { PhanCongManager } from './phancong/PhanCongManager';
-import { deriveAllOfficerFields } from '../utils/diaBanSync';
-import { centralDataService } from '../services/centralDataService';
 import { validatePasswordPolicy, generateSecurePassword } from '../utils/passwordCrypto';
 import {
   Building2,
@@ -594,81 +592,7 @@ export const DonViManager: React.FC<DonViManagerProps> = ({ user, onDataChanged,
     localStorage.setItem(STORAGE_PHAN_CONG, JSON.stringify(sanitized));
     api.savePhanCongDiaBan(sanitized, user.ho_ten, user.id, auditInfo).catch(console.error);
 
-    // Đồng bộ sang Hồ sơ địa bàn (bảo toàn hồ sơ hiện có, cập nhật cán bộ phụ trách)
-    try {
-      const rawRecords = localStorage.getItem(STORAGE_DIA_BAN_RECORDS);
-      const records: DiaBanRecord[] = rawRecords ? JSON.parse(rawRecords) : [];
-      const todayStr = new Date().toLocaleDateString('vi-VN');
-
-      // 1. Tự động bổ sung hồ sơ địa bàn cho các đơn vị trong danh mục chưa có hồ sơ
-      const existingMap = new Map((records || []).map((r) => [r.id, r]));
-      const fullList: DiaBanRecord[] = [...records];
-      allDonVi.forEach((u) => {
-        if (!u.deleted_at && !existingMap.has(u.id)) {
-          fullList.push({
-            id: u.id,
-            ten_dia_ban: u.ten,
-            loai_to_chuc: u.loai,
-            trang_thai_to_chuc: u.trang_thai,
-            can_bo_phu_trach_id: undefined,
-            can_bo_phu_trach_ids: [],
-            can_bo_phu_trach_ten: 'Chưa phân công',
-            can_bo_chuc_vu: '',
-            thoi_gian_phan_cong: 'Chưa có',
-            van_ban_phan_cong: 'Chưa ban hành',
-            tinh_trang_bao_cao_thang: 'CHUA_NOP',
-            thang_hien_tai: 'T11/2026',
-            so_van_de_theo_doi: 0,
-            danh_sach_van_de: [],
-            so_chi_dao_chua_hoan_thanh: 0,
-            danh_sach_chi_dao: [],
-            thoi_diem_cap_nhat_gan_nhat: todayStr,
-            nguoi_cap_nhat_gan_nhat: user.ho_ten,
-            so_luong_tai_lieu: 0,
-          });
-        }
-      });
-
-      // 2. Đồng bộ các trường cán bộ phụ trách từ danh sách phân công và người dùng
-      const updated = deriveAllOfficerFields(fullList, sanitized, usersList, {
-        usersComplete: user?.vai_tro === 'ADMIN',
-      });
-
-      localStorage.setItem(STORAGE_DIA_BAN_RECORDS, JSON.stringify(updated));
-      setDiaBanRecords(updated);
-
-      // Ghi tự động trong nền chỉ các hồ sơ thực sự thay đổi (dùng saveBackgroundDiaBanRecord để tránh xung đột)
-      const fullListMap = new Map((fullList || []).map((r) => [r.id, r]));
-      const changedRecords = (updated || []).filter((r) => {
-        const oldR = fullListMap.get(r.id);
-        return !oldR || !isSameData(oldR, r);
-      });
-
-      for (const r of changedRecords) {
-        centralDataService
-          .saveBackgroundDiaBanRecord(r.id, r, [
-            'can_bo_phu_trach_id',
-            'can_bo_phu_trach_ids',
-            'can_bo_phu_trach_ten',
-            'can_bo_chuc_vu',
-            'thoi_gian_phan_cong',
-            'lich_su_phu_trach',
-          ])
-          .then((saved) => {
-            if (saved) {
-              setDiaBanRecords((curr) => curr.map((x) => (x.id === saved.id ? { ...x, ...saved } : x)));
-            }
-          })
-          .catch(() => {});
-      }
-
-      window.dispatchEvent(
-        new CustomEvent('ubkt_diaban_records_updated', { detail: updated }),
-      );
-    } catch (e) {
-      console.error('Lỗi đồng bộ hồ sơ địa bàn:', e);
-    }
-
+    // Đã ngắt hook tự động ghi sang phân hệ Hồ sơ địa bàn (ho_so_dia_ban).
     window.dispatchEvent(new CustomEvent('ubkt_assignments_updated', { detail: sanitized }));
   };
 

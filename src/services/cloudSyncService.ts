@@ -473,11 +473,7 @@ export const cloudSyncService = {
       onProgress?.(`Đang đẩy ${chuongTrinhList.length} chương trình KT-GS lên Cloud...`);
       await saveArrayToCollection('chuong_trinh', chuongTrinhList, (c) => c.id);
 
-      onProgress?.(`Đang đẩy ${diaBanRecords.length} hồ sơ địa bàn lên Cloud...`);
-      await saveArrayToCollection('ho_so_dia_ban_records', diaBanRecords, (d) => d.id);
-
-      onProgress?.(`Đang đẩy ${diaBanFiles.length} tệp tài liệu hồ sơ lên Cloud...`);
-      await saveArrayToCollection('ho_so_dia_ban_files', diaBanFiles, (f) => f.id);
+      // Đã ngắt đẩy collection ho_so_dia_ban_records và ho_so_dia_ban_files lên Cloud.
 
       onProgress?.(`Đang đẩy ${baoCaoList.length} báo cáo tháng lên Cloud...`);
       await saveArrayToCollection('bao_cao_thang', baoCaoList, (b) => b.id);
@@ -588,8 +584,8 @@ export const cloudSyncService = {
       ] = await Promise.all([
         getDocs(collection(firestoreDb, 'don_vi')),
         getDocs(collection(firestoreDb, 'chuong_trinh')),
-        getDocs(collection(firestoreDb, 'ho_so_dia_ban_records')),
-        getDocs(collection(firestoreDb, 'ho_so_dia_ban_files')),
+        Promise.resolve({ docs: [], size: 0, empty: true } as unknown as QuerySnapshot<DocumentData>), // Đã ngắt tải ho_so_dia_ban_records
+        Promise.resolve({ docs: [], size: 0, empty: true } as unknown as QuerySnapshot<DocumentData>), // Đã ngắt tải ho_so_dia_ban_files
         getDocs(collection(firestoreDb, 'bao_cao_thang')),
         Promise.resolve({ docs: [], size: 0, empty: true } as unknown as QuerySnapshot<DocumentData>), // Đã ngắt tải pdf_files (kho_pdf)
         getDocs(collection(firestoreDb, 'don_thu')),
@@ -1021,8 +1017,8 @@ export const cloudSyncService = {
       ] = await Promise.all([
         getDocs(collection(firestoreDb, 'don_vi')),
         getDocs(collection(firestoreDb, 'chuong_trinh')),
-        getDocs(collection(firestoreDb, 'ho_so_dia_ban_records')),
-        getDocs(collection(firestoreDb, 'ho_so_dia_ban_files')),
+        Promise.resolve({ docs: [], size: 0, empty: true } as unknown as QuerySnapshot<DocumentData>), // Đã ngắt tải ho_so_dia_ban_records
+        Promise.resolve({ docs: [], size: 0, empty: true } as unknown as QuerySnapshot<DocumentData>), // Đã ngắt tải ho_so_dia_ban_files
         getDocs(collection(firestoreDb, 'bao_cao_thang')),
         Promise.resolve({ docs: [], size: 0, empty: true } as unknown as QuerySnapshot<DocumentData>), // Đã ngắt tải pdf_files (kho_pdf)
         getDocs(collection(firestoreDb, 'don_thu')),
@@ -1183,70 +1179,11 @@ export const cloudSyncService = {
       currentMockDb.chuongTrinhList = Array.from(ctMap.values());
       localStorage.setItem('ubkt_deleted_chuong_trinh_ids', JSON.stringify(Array.from(deletedCtIds)));
 
-      // C. HỒ SƠ ĐỊA BÀN (ho_so_dia_ban_records)
-      const cloudDiaBan = diaBanSnap.docs.map((d) => d.data());
-      const diaBanMap = new Map<string, any>();
-      currentDiaBan.forEach((r) => {
-        if (!deletedDiaBanIds.has(r.id) && !cloudTombstones.has(r.id)) {
-          diaBanMap.set(r.id, r);
-        }
-      });
-      cloudDiaBan.forEach((c) => {
-        if (deletedDiaBanIds.has(c.id) || cloudTombstones.has(c.id)) {
-          diaBanMap.delete(c.id);
-          // Gỡ bỏ vĩnh viễn khỏi Firestore Cloud
-          this.deleteItemFromCloud('ho_so_dia_ban_records', c.id).catch(() => {});
-        } else {
-          diaBanMap.set(c.id, c);
-        }
-      });
-      const cloudDbSet = new Set(cloudDiaBan.map((d) => d.id));
-      currentDiaBan.forEach((r) => {
-        if (!cloudDbSet.has(r.id) && !deletedDiaBanIds.has(r.id) && !cloudTombstones.has(r.id)) {
-          const curUser = sessionStore.getCurrentUser();
-          const canPush =
-            isAdminSync ||
-            Boolean(curUser && (r.can_bo_phu_trach_id === curUser.id || r.can_bo_phu_trach_ids?.includes(curUser.id)));
-          if (canPush) {
-            itemsToPushToCloud.push({ collection: 'ho_so_dia_ban_records', id: r.id, data: r });
-          }
-        }
-      });
-      const mergedDiaBan = Array.from(diaBanMap.values());
-      localStorage.setItem('ubkt_ho_so_dia_ban_records', JSON.stringify(mergedDiaBan));
-      localStorage.setItem('ubkt_deleted_diaban_ids', JSON.stringify(Array.from(deletedDiaBanIds)));
-
-      // D. FILE ĐỊA BÀN (ho_so_dia_ban_files)
-      const cloudFiles = filesSnap.docs.map((d) => d.data() as HoSoDiaBanFile);
-      const filesMap = new Map<string, any>();
-      currentFiles.forEach((f) => {
-        if (!deletedPdfNames.has(f.ten_file) && !deletedPdfIds.has(f.id) && !deletedPdfIds.has('hsdb-' + f.id) && !cloudTombstones.has(f.id) && !cloudTombstones.has('hsdb-' + f.id)) {
-          filesMap.set(f.id, f);
-        }
-      });
-      cloudFiles.forEach((c) => {
-        if (deletedPdfNames.has(c.ten_file) || deletedPdfIds.has(c.id) || deletedPdfIds.has('hsdb-' + c.id) || cloudTombstones.has(c.id) || cloudTombstones.has('hsdb-' + c.id)) {
-          filesMap.delete(c.id);
-          this.deleteItemFromCloud('ho_so_dia_ban_files', c.id).catch(() => {});
-        } else {
-          if (!filesMap.has(c.id)) filesMap.set(c.id, c);
-        }
-      });
-      const cloudFilesSet = new Set(cloudFiles.map((f) => f.id));
-      currentFiles.forEach((f) => {
-        if (
-          !cloudFilesSet.has(f.id) &&
-          !deletedPdfNames.has(f.ten_file) &&
-          !deletedPdfIds.has(f.id) &&
-          !deletedPdfIds.has('hsdb-' + f.id) &&
-          !cloudTombstones.has(f.id) &&
-          !cloudTombstones.has('hsdb-' + f.id)
-        ) {
-          itemsToPushToCloud.push({ collection: 'ho_so_dia_ban_files', id: f.id, data: f });
-        }
-      });
-      const mergedFiles = Array.from(filesMap.values());
-      localStorage.setItem('ubkt_ho_so_dia_ban_files', JSON.stringify(mergedFiles));
+      // C & D. HỒ SƠ ĐỊA BÀN & FILE ĐỊA BÀN - Đã ngắt vòng lặp đồng bộ tự động (giữ nguyên dữ liệu cũ trên Firestore)
+      void diaBanSnap;
+      void filesSnap;
+      const mergedDiaBan = currentDiaBan;
+      const mergedFiles = currentFiles;
 
       // E. BÁO CÁO THÁNG (bao_cao_thang)
       const cloudBc = bcSnap.docs.map((d) => d.data() as BaoCaoThangItem);
@@ -1595,8 +1532,8 @@ export const cloudSyncService = {
       const [donViSnap, ctSnap, diaBanSnap, filesSnap, bcSnap, pdfSnap, metaDoc] = await Promise.all([
         getDocs(collection(firestoreDb, 'don_vi')),
         getDocs(collection(firestoreDb, 'chuong_trinh')),
-        getDocs(collection(firestoreDb, 'ho_so_dia_ban_records')),
-        getDocs(collection(firestoreDb, 'ho_so_dia_ban_files')),
+        Promise.resolve({ docs: [], size: 0, empty: true } as unknown as QuerySnapshot<DocumentData>), // Đã ngắt tải ho_so_dia_ban_records
+        Promise.resolve({ docs: [], size: 0, empty: true } as unknown as QuerySnapshot<DocumentData>), // Đã ngắt tải ho_so_dia_ban_files
         getDocs(collection(firestoreDb, 'bao_cao_thang')),
         Promise.resolve({ docs: [], size: 0, empty: true } as unknown as QuerySnapshot<DocumentData>), // Đã ngắt tải pdf_files (kho_pdf)
         getDoc(doc(firestoreDb, 'system_config', 'sync_meta')),

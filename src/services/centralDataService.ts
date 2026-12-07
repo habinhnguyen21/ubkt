@@ -559,52 +559,8 @@ export const centralDataService = {
       )
     );
 
-    // Lắng nghe Hồ sơ địa bàn
-    registerOnce('ho_so_dia_ban_records', () =>
-      onSnapshot(
-        collection(firestoreDb, 'ho_so_dia_ban_records'),
-        (snap) => {
-          if (snap.metadata.hasPendingWrites) return;
-          const items: any[] = [];
-          snap.docs.forEach((d) => {
-            if (!memoryCache.tombstones.has(d.id)) {
-              items.push({ ...d.data(), id: d.id });
-            }
-          });
-          if (isSameData(memoryCache.hoSoDiaBanRecords, items)) return;
-          memoryCache.hoSoDiaBanRecords = items;
-          persistCacheToLocalStorage();
-          const activeSnap = captureActiveInput();
-          window.dispatchEvent(new CustomEvent('ubkt_diaban_records_updated'));
-          restoreActiveInput(activeSnap);
-        },
-        (err) => handleSnapshotError('ho_so_dia_ban_records', err)
-      )
-    );
-
-    // Lắng nghe File hồ sơ địa bàn
-    registerOnce('ho_so_dia_ban_files', () =>
-      onSnapshot(
-        collection(firestoreDb, 'ho_so_dia_ban_files'),
-        (snap) => {
-          if (snap.metadata.hasPendingWrites) return;
-          const items: HoSoDiaBanFile[] = [];
-          snap.docs.forEach((d) => {
-            if (!memoryCache.tombstones.has(d.id)) {
-              items.push({ ...(d.data() as HoSoDiaBanFile), id: d.id });
-            }
-          });
-          if (isSameData(memoryCache.hoSoDiaBanFiles, items)) return;
-          memoryCache.hoSoDiaBanFiles = items;
-          persistCacheToLocalStorage();
-          const activeSnap = captureActiveInput();
-          window.dispatchEvent(new CustomEvent('ubkt_diaban_records_updated'));
-          window.dispatchEvent(new CustomEvent('ubkt_kho_du_lieu_updated'));
-          restoreActiveInput(activeSnap);
-        },
-        (err) => handleSnapshotError('ho_so_dia_ban_files', err)
-      )
-    );
+    // Đã ngắt listener onSnapshot của ho_so_dia_ban_records và ho_so_dia_ban_files
+    // để giảm tải băng thông Firebase (dữ liệu cũ trên Firestore vẫn được giữ nguyên để dự phòng).
 
     // Lắng nghe Báo cáo tháng
     registerOnce('bao_cao_thang', () =>
