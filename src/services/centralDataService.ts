@@ -630,28 +630,8 @@ export const centralDataService = {
       )
     );
 
-    // Lắng nghe Kho PDF
-    registerOnce('pdf_files', () =>
-      onSnapshot(
-        collection(firestoreDb, 'pdf_files'),
-        (snap) => {
-          if (snap.metadata.hasPendingWrites) return;
-          const items: PdfKhoItem[] = [];
-          snap.docs.forEach((d) => {
-            if (!memoryCache.tombstones.has(d.id)) {
-              items.push({ ...(d.data() as PdfKhoItem), id: d.id });
-            }
-          });
-          if (isSameData(memoryCache.pdfFiles, items)) return;
-          memoryCache.pdfFiles = items;
-          persistCacheToLocalStorage();
-          const activeSnap = captureActiveInput();
-          window.dispatchEvent(new CustomEvent('ubkt_kho_du_lieu_updated'));
-          restoreActiveInput(activeSnap);
-        },
-        (err) => handleSnapshotError('pdf_files', err)
-      )
-    );
+    // Đã ngắt listener onSnapshot của pdf_files (kho_pdf) để giảm tải băng thông Firebase
+    // (dữ liệu cũ trên Firestore vẫn được giữ nguyên để dự phòng).
 
     // Lắng nghe Đơn thư
     registerOnce('don_thu', () =>

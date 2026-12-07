@@ -482,8 +482,7 @@ export const cloudSyncService = {
       onProgress?.(`Đang đẩy ${baoCaoList.length} báo cáo tháng lên Cloud...`);
       await saveArrayToCollection('bao_cao_thang', baoCaoList, (b) => b.id);
 
-      onProgress?.(`Đang đẩy ${pdfFiles.length} tệp trong Kho dữ liệu lên Cloud...`);
-      await saveArrayToCollection('pdf_files', pdfFiles, (p) => p.id);
+      // Đã ngắt đồng bộ collection pdf_files (kho_pdf) lên Cloud để giảm tải băng thông Firebase.
 
       onProgress?.(`Đang đẩy ${donThuList.length} đơn thư lên Cloud...`);
       await saveArrayToCollection('don_thu', donThuList, (d) => d.id);
@@ -592,7 +591,7 @@ export const cloudSyncService = {
         getDocs(collection(firestoreDb, 'ho_so_dia_ban_records')),
         getDocs(collection(firestoreDb, 'ho_so_dia_ban_files')),
         getDocs(collection(firestoreDb, 'bao_cao_thang')),
-        getDocs(collection(firestoreDb, 'pdf_files')).catch(() => ({ docs: [], size: 0 }) as unknown as QuerySnapshot<DocumentData>),
+        Promise.resolve({ docs: [], size: 0, empty: true } as unknown as QuerySnapshot<DocumentData>), // Đã ngắt tải pdf_files (kho_pdf)
         getDocs(collection(firestoreDb, 'don_thu')),
         getDocs(collection(firestoreDb, 'users'))
           .then((s) => s.docs)
@@ -1025,7 +1024,7 @@ export const cloudSyncService = {
         getDocs(collection(firestoreDb, 'ho_so_dia_ban_records')),
         getDocs(collection(firestoreDb, 'ho_so_dia_ban_files')),
         getDocs(collection(firestoreDb, 'bao_cao_thang')),
-        getDocs(collection(firestoreDb, 'pdf_files')).catch(() => ({ docs: [], size: 0 }) as unknown as QuerySnapshot<DocumentData>),
+        Promise.resolve({ docs: [], size: 0, empty: true } as unknown as QuerySnapshot<DocumentData>), // Đã ngắt tải pdf_files (kho_pdf)
         getDocs(collection(firestoreDb, 'don_thu')),
         getDocs(collection(firestoreDb, 'users'))
           .then((s) => s.docs)
@@ -1274,54 +1273,10 @@ export const cloudSyncService = {
       const mergedBc = Array.from(bcMap.values());
       localStorage.setItem('ubkt_bao_cao_thang', JSON.stringify(mergedBc));
 
-      // F. KHO PDF (pdf_files)
-      const cloudPdf = pdfSnap.docs.map((d) => d.data() as PdfKhoItem);
-      const localPdf: PdfKhoItem[] = (currentMockDb.pdfFiles || []).filter((p: PdfKhoItem) => !cloudTombstones.has(p.id));
-      const pdfMap = new Map<string, PdfKhoItem>();
-
-      localPdf.forEach((p) => {
-        if (
-          !deletedPdfIds.has(p.id) &&
-          !deletedPdfNames.has(p.ten_file) &&
-          !(p.chuong_trinh_id && deletedCtIds.has(p.chuong_trinh_id)) &&
-          !cloudTombstones.has(p.id)
-        ) {
-          pdfMap.set(p.id, p);
-        }
-      });
-
-      cloudPdf.forEach((c) => {
-        if (
-          deletedPdfIds.has(c.id) ||
-          deletedPdfNames.has(c.ten_file) ||
-          (c.chuong_trinh_id && deletedCtIds.has(c.chuong_trinh_id)) ||
-          cloudTombstones.has(c.id)
-        ) {
-          pdfMap.delete(c.id);
-          deletedPdfIds.add(c.id);
-          if (c.ten_file) deletedPdfNames.add(c.ten_file);
-          // Gỡ bỏ vĩnh viễn khỏi Firestore Cloud
-          this.deleteItemFromCloud('pdf_files', c.id).catch(() => {});
-        } else {
-          if (!pdfMap.has(c.id)) pdfMap.set(c.id, c);
-        }
-      });
-
-      const cloudPdfSet = new Set(cloudPdf.map((p) => p.id));
-      localPdf.forEach((p) => {
-        if (
-          !cloudPdfSet.has(p.id) &&
-          !deletedPdfIds.has(p.id) &&
-          !deletedPdfNames.has(p.ten_file) &&
-          !(p.chuong_trinh_id && deletedCtIds.has(p.chuong_trinh_id)) &&
-          !cloudTombstones.has(p.id)
-        ) {
-          itemsToPushToCloud.push({ collection: 'pdf_files', id: p.id, data: p });
-        }
-      });
-      currentMockDb.pdfFiles = Array.from(pdfMap.values());
-      localStorage.setItem('ubkt_deleted_pdf_ids', JSON.stringify(Array.from(deletedPdfIds)));
-      localStorage.setItem('ubkt_deleted_pdf_names', JSON.stringify(Array.from(deletedPdfNames)));
+      // F. KHO PDF (pdf_files) - Đã ngắt vòng lặp đồng bộ tự động để giảm tải băng thông Firebase (giữ nguyên dữ liệu cũ trên Firestore)
+      void pdfSnap;
+      void deletedPdfIds;
+      void deletedPdfNames;
 
       // G. ĐƠN THƯ (don_thu)
       const cloudDonThu = donThuSnap.docs.map((d) => d.data() as DonThu);
@@ -1643,7 +1598,7 @@ export const cloudSyncService = {
         getDocs(collection(firestoreDb, 'ho_so_dia_ban_records')),
         getDocs(collection(firestoreDb, 'ho_so_dia_ban_files')),
         getDocs(collection(firestoreDb, 'bao_cao_thang')),
-        getDocs(collection(firestoreDb, 'pdf_files')).catch(() => ({ docs: [], size: 0 }) as unknown as QuerySnapshot<DocumentData>),
+        Promise.resolve({ docs: [], size: 0, empty: true } as unknown as QuerySnapshot<DocumentData>), // Đã ngắt tải pdf_files (kho_pdf)
         getDoc(doc(firestoreDb, 'system_config', 'sync_meta')),
       ]);
 

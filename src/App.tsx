@@ -9,7 +9,6 @@ import { LockScreen } from './components/LockScreen';
 import { DonViManager } from './components/DonViManager';
 import { ChuongTrinhManager } from './components/ChuongTrinhManager';
 import { LichThangManager } from './components/LichThangManager';
-import { KhoPdfManager } from './components/KhoPdfManager';
 import { AuditLogModal } from './components/AuditLogModal';
 import UserManager from './components/UserManager';
 import { HoSoDiaBanManager } from './components/HoSoDiaBanManager';
@@ -24,12 +23,11 @@ import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { isSameData } from './utils/syncUtils';
 import { sanitizeUserForCloud } from './utils/passwordCrypto';
 import { sessionStore, SESSION_IDLE_TIMEOUT_MS } from './utils/sessionStore';
-import { isUserAdmin } from './utils/permissionScope';
 
 const ThongKeManager = lazy(() => import('./components/ThongKeManager'));
 const BaoCaoManager = lazy(() => import('./components/BaoCaoManager'));
 
-type TabKey = 'tong_quan' | 'don_vi' | 'phan_cong' | 'chuong_trinh' | 'ho_so_dia_ban' | 'don_thu' | 'lich_thang' | 'kho_pdf' | 'thong_ke' | 'bao_cao';
+type TabKey = 'tong_quan' | 'don_vi' | 'phan_cong' | 'chuong_trinh' | 'ho_so_dia_ban' | 'don_thu' | 'lich_thang' | 'thong_ke' | 'bao_cao';
 
 const HASH_TO_TAB: Record<string, TabKey> = {
   '#tong-quan': 'tong_quan',
@@ -46,8 +44,6 @@ const HASH_TO_TAB: Record<string, TabKey> = {
   '#don_thu': 'don_thu',
   '#lich-thang': 'lich_thang',
   '#lich_thang': 'lich_thang',
-  '#kho-pdf': 'kho_pdf',
-  '#kho_pdf': 'kho_pdf',
   '#thong-ke': 'thong_ke',
   '#thong_ke': 'thong_ke',
   '#bao-cao': 'bao_cao',
@@ -88,7 +84,7 @@ export function App() {
       if (fromHash) return fromHash;
     }
     const saved = localStorage.getItem('ubkt_active_tab');
-    const validTabs: TabKey[] = ['tong_quan', 'don_vi', 'phan_cong', 'chuong_trinh', 'ho_so_dia_ban', 'don_thu', 'lich_thang', 'kho_pdf', 'thong_ke', 'bao_cao'];
+    const validTabs: TabKey[] = ['tong_quan', 'don_vi', 'phan_cong', 'chuong_trinh', 'ho_so_dia_ban', 'don_thu', 'lich_thang', 'thong_ke', 'bao_cao'];
     if (saved && validTabs.includes(saved as TabKey)) {
       return saved as TabKey;
     }
@@ -96,7 +92,8 @@ export function App() {
   });
 
   const handleTabChange = useCallback((tab: TabKey) => {
-    if (tab === 'kho_pdf' && !isUserAdmin(currentUser)) {
+    const validTabs: TabKey[] = ['tong_quan', 'don_vi', 'phan_cong', 'chuong_trinh', 'ho_so_dia_ban', 'don_thu', 'lich_thang', 'thong_ke', 'bao_cao'];
+    if (!validTabs.includes(tab)) {
       tab = 'tong_quan';
     }
     setActiveTab(tab);
@@ -109,7 +106,6 @@ export function App() {
       ho_so_dia_ban: '#ho-so-dia-ban',
       don_thu: '#don-thu',
       lich_thang: '#lich-thang',
-      kho_pdf: '#kho-pdf',
       thong_ke: '#thong-ke',
       bao_cao: '#bao-cao',
     };
@@ -167,28 +163,21 @@ export function App() {
 
     if (isRequestingKhoPdf) {
       if (!user) return;
-      if (!isUserAdmin(user)) {
-        setActiveTab('tong_quan');
-        if (window.history && window.history.replaceState) {
-          window.history.replaceState(null, '', window.location.pathname + '#tong-quan');
-        } else {
-          window.location.hash = '#tong-quan';
-        }
-        setAccessDeniedMessage('Từ chối truy cập: Tài khoản Biên tập viên không có quyền truy cập Kho dữ liệu điện tử.');
-        setTimeout(() => setAccessDeniedMessage(null), 5000);
-        return;
+      setActiveTab('tong_quan');
+      try {
+        localStorage.setItem('ubkt_active_tab', 'tong_quan');
+      } catch { }
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', window.location.pathname + '#tong-quan');
+      } else {
+        window.location.hash = '#tong-quan';
       }
-      setActiveTab('kho_pdf');
       return;
     }
 
     const targetTab = HASH_TO_TAB[hash];
     if (targetTab) {
-      if (targetTab === 'kho_pdf' && !isUserAdmin(user)) {
-        setActiveTab('tong_quan');
-      } else {
-        setActiveTab(targetTab);
-      }
+      setActiveTab(targetTab);
     }
   }, []);
 
@@ -655,11 +644,6 @@ export function App() {
         return <DonThuManager user={currentUser} onDataChanged={fetchAppInfo} />;
       case 'lich_thang':
         return <LichThangManager user={currentUser} />;
-      case 'kho_pdf':
-        if (currentUser.vai_tro !== 'ADMIN') {
-          return <Dashboard currentUser={currentUser} appInfo={appInfo} />;
-        }
-        return <KhoPdfManager user={currentUser} onDataChanged={fetchAppInfo} />;
       case 'thong_ke':
         return (
           <Suspense
